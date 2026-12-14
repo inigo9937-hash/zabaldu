@@ -1,0 +1,6 @@
+{
+  "name": "Zabaldu",
+  "description": "Plataforma de crowdfunding solidario 100% sin comisiones para impulsar causas sociales y proyectos comunitarios.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

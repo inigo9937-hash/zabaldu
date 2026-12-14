@@ -1,0 +1,255 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated Zabaldu community member profile",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the user"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Public display name of the user"
+        },
+        "photoUrl": {
+          "type": "string",
+          "description": "Optional profile avatar URL"
+        },
+        "bio": {
+          "type": "string",
+          "description": "Optional short solidarity bio"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation timestamp populated via FieldValue.serverTimestamp()"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update timestamp populated via FieldValue.serverTimestamp()"
+        }
+      },
+      "required": ["userId", "displayName", "createdAt", "updatedAt"]
+    },
+    "Campaign": {
+      "title": "Campaign",
+      "description": "Commission-free solidarity crowdfunding campaign",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the campaign creator"
+        },
+        "ownerName": {
+          "type": "string",
+          "description": "Display name of the campaign organizer"
+        },
+        "title": {
+          "type": "string",
+          "description": "Campaign title"
+        },
+        "summary": {
+          "type": "string",
+          "description": "Short summary of the solidarity cause"
+        },
+        "story": {
+          "type": "string",
+          "description": "Full campaign story and fund breakdown"
+        },
+        "category": {
+          "type": "string",
+          "enum": ["COMUNIDAD", "SALUD", "EDUCACION", "MEDIO_AMBIENTE", "EMERGENCIA", "CULTURA"],
+          "description": "Cause category"
+        },
+        "location": {
+          "type": "string",
+          "description": "City or neighborhood of the initiative"
+        },
+        "coverPreset": {
+          "type": "string",
+          "enum": ["COMMUNITY", "HEALTH", "EDUCATION", "HERO"],
+          "description": "Bundled visual illustration preset"
+        },
+        "goalCents": {
+          "type": "integer",
+          "description": "Funding goal in euro cents"
+        },
+        "raisedCents": {
+          "type": "integer",
+          "description": "Total raised amount in euro cents"
+        },
+        "supportersCount": {
+          "type": "integer",
+          "description": "Number of solidarity contributions"
+        },
+        "visibility": {
+          "type": "string",
+          "enum": ["PUBLIC", "PAUSED"],
+          "description": "Campaign listing visibility"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["ACTIVE", "FUNDED", "CLOSED"],
+          "description": "Campaign lifecycle status"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation timestamp populated via FieldValue.serverTimestamp()"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update timestamp populated via FieldValue.serverTimestamp()"
+        }
+      },
+      "required": [
+        "ownerId",
+        "ownerName",
+        "title",
+        "summary",
+        "story",
+        "category",
+        "location",
+        "coverPreset",
+        "goalCents",
+        "raisedCents",
+        "supportersCount",
+        "visibility",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Donation": {
+      "title": "Donation",
+      "description": "Immutable zero-commission solidarity donation record under a campaign",
+      "type": "object",
+      "properties": {
+        "campaignId": {
+          "type": "string",
+          "description": "Target campaign document ID"
+        },
+        "campaignTitle": {
+          "type": "string",
+          "description": "Snapshot of the campaign title"
+        },
+        "donorId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the supporter"
+        },
+        "donorName": {
+          "type": "string",
+          "description": "Supporter display name"
+        },
+        "anonymousDonor": {
+          "type": "boolean",
+          "description": "Whether the supporter hides their name publicly"
+        },
+        "amountCents": {
+          "type": "integer",
+          "description": "Contribution amount in euro cents"
+        },
+        "platformFeeCents": {
+          "type": "integer",
+          "description": "Always 0 for Zabaldu commission-free model"
+        },
+        "message": {
+          "type": "string",
+          "description": "Optional solidarity encouragement message"
+        },
+        "campaignVisibility": {
+          "type": "string",
+          "enum": ["PUBLIC", "PAUSED"],
+          "description": "Denormalized campaign visibility for rule evaluation"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Donation timestamp populated via FieldValue.serverTimestamp()"
+        }
+      },
+      "required": [
+        "campaignId",
+        "campaignTitle",
+        "donorId",
+        "donorName",
+        "anonymousDonor",
+        "amountCents",
+        "platformFeeCents",
+        "campaignVisibility",
+        "createdAt"
+      ]
+    },
+    "Contribution": {
+      "title": "Contribution",
+      "description": "User-scoped solidarity receipt mirrored atomically with Donation",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the donor"
+        },
+        "campaignId": {
+          "type": "string",
+          "description": "Supported campaign document ID"
+        },
+        "campaignTitle": {
+          "type": "string",
+          "description": "Campaign title snapshot"
+        },
+        "amountCents": {
+          "type": "integer",
+          "description": "Contribution amount in euro cents"
+        },
+        "platformFeeCents": {
+          "type": "integer",
+          "description": "Always 0 for Zabaldu commission-free model"
+        },
+        "message": {
+          "type": "string",
+          "description": "Optional supporter message"
+        },
+        "anonymousDonor": {
+          "type": "boolean",
+          "description": "Whether the contribution was marked anonymous"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Contribution timestamp populated via FieldValue.serverTimestamp()"
+        }
+      },
+      "required": [
+        "userId",
+        "campaignId",
+        "campaignTitle",
+        "amountCents",
+        "platformFeeCents",
+        "anonymousDonor",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profiles isolated per authenticated UID"
+    },
+    "/users/{userId}/contributions/{contributionId}": {
+      "schema": { "$ref": "#/entities/Contribution" },
+      "description": "User-scoped solidarity donation receipts"
+    },
+    "/campaigns/{campaignId}": {
+      "schema": { "$ref": "#/entities/Campaign" },
+      "description": "Commission-free solidarity crowdfunding campaigns"
+    },
+    "/campaigns/{campaignId}/donations/{donationId}": {
+      "schema": { "$ref": "#/entities/Donation" },
+      "description": "Public supporter contributions on a campaign"
+    }
+  }
+}

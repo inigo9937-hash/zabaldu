@@ -1,0 +1,11 @@
+<resources>
+    <string name="app_name">Zabaldu</string>
+    <string name="zabaldu_tagline">Crowdfunding solidario sin comisiones</string>
+    <string name="zero_fee_badge">0% Comisiones</string>
+    <string name="auth_headline">Solidaridad directa, sin intermediarios</string>
+    <string name="auth_subheadline">Impulsa proyectos comunitarios, causas sociales y apoyo mutuo donde el 100% de lo recaudado llega íntegro.</string>
+    <string name="auth_google_button">Continuar con Google</string>
+    <string name="nav_explore">Explorar</string>
+    <string name="nav_create">Lanzar causa</string>
+    <string name="nav_impact">Mi impacto</string>
+</resources>
