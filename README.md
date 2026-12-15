@@ -1,238 +1,103 @@
-# Zabaldu
+# Zabaldu — Crowdfunding Solidario Sin Comisiones
 
-> **Crowdfunding solidario sin comisiones** — el 100% de lo recaudado llega íntegro a la causa.
-
-**Zabaldu** («abrir / difundir» en euskera) es una aplicación Android de crowdfunding solidario
-pensada para impulsar proyectos comunitarios, causas sociales y apoyo mutuo **sin intermediarios
-ni comisiones**: la plataforma cobra 0 %, algo que no es solo una promesa comercial, sino una
-regla garantizada técnicamente en el backend (`platformFeeCents == 0` verificado en las reglas
-de Firestore).
+Aplicación Android nativa construida con **Kotlin** y **Jetpack Compose (Material 3)** para **Zabaldu**, una plataforma de financiación colectiva solidaria donde el **100 % de cada aportación llega íntegro a la causa** (**0 % de comisiones de plataforma**).
 
 ---
 
-## Índice
+## Características principales
 
-- [Características](#características)
-- [Arquitectura](#arquitectura)
-- [Estructura del proyecto](#estructura-del-proyecto)
-- [Modelo de datos](#modelo-de-datos)
-- [Seguridad](#seguridad)
-- [Deep links y códigos QR](#deep-links-y-códigos-qr)
-- [Puesta en marcha](#puesta-en-marcha)
-- [Tests](#tests)
-- [Stack tecnológico](#stack-tecnológico)
+- **Entrada directa sin registro previo**: Acceso inmediato a la interfaz principal (`Explorar`, filtros por categoría y escáner QR) con inicio de sesión contextual en un toque mediante **Google Sign-In (Jetpack Credential Manager)** cuando se sincronizan campañas, se publican causas o se registran aportaciones en la nube.
+- **Explorar causas en tiempo real**: Búsqueda por título, resumen, localidad o promotor, junto con filtros por categoría (`Comunidad`, `Salud`, `Educación`, `Ecología`, `Emergencia`, `Cultura`) y diseño adaptativo (`NavigationBar` en móvil / `NavigationRail` y cuadrícula en pantallas amplias).
+- **Aportaciones atómicas con 0 % de comisión**: Hoja modal de aportación con importes rápidos (`5 €`, `10 €`, `25 €`, `50 €`, `100 €`) o personalizados, desglose transparente (`Comisión Zabaldu: 0 €`), mensaje solidario opcional y modo anónimo. Cada donación ejecuta un `WriteBatch` atómico validado por reglas de seguridad.
+- **Publicación y gestión de campañas**: Creación y edición de causas con plantillas rápidas opcionales, selección de ilustraciones o imagen desde la galería mediante **Android Photo Picker** (sin permisos amplios de almacenamiento), pausa/reactivación, cierre definitivo y eliminación (cuando tiene `0 €` recaudados).
+- **Códigos QR solidarios y enlaces profundos**:
+  - Generación de código QR por campaña (`ZXing`) con copia de enlace y exportación de cartel PNG compartible (`FileProvider`).
+  - Escáner QR integrado con **CameraX** + **ZXing** y lectura alternativa de imágenes QR desde la galería.
+  - Soporte de *deep links* para `zabaldu://campaign/{id}` y `https://zabaldu-crowdfunding-solidario-sin-comisiones.ai.studio/campaign/{id}`.
+- **Mi impacto**: Panel personal con perfil editable, resumen total aportado sin comisiones, historial de aportaciones y listado de campañas propias.
 
 ---
-
-## Características
-
-- **Inicio de sesión con Google** mediante Credential Manager + Firebase Auth, con
-  autoinicio de sesión silencioso para usuarios que ya han entrado antes.
-- **Modo invitado**: navegación de solo lectura con acceso a la propuesta de valor de la
-  plataforma antes de registrarse.
-- **Explorar campañas**: listado en tiempo real de campañas públicas, con búsqueda por texto
-  (título, resumen, ubicación u organizador) y filtro por categoría.
-- **Lanzar causa**: creación de campañas con título, resumen, historia, categoría, ubicación,
-  portada predefinida y meta de recaudación en euros.
-- **Detalle de campaña**: barra de progreso, recuento de apoyos, muro de donaciones y
-  formulario de aportación (con importe, mensaje y opción de **donación anónima**).
-- **Mi impacto**: panel personal con estadísticas (total aportado, número de apoyos, causas
-  propias) e histórico de *mis aportaciones* y *mis campañas*.
-- **Gestión de campañas**: el organizador puede editar, pausar, reactivar o cerrar sus
-  campañas.
-- **Códigos QR**: generación de un QR por campaña para compartirla (ZXing) y **escáner QR**
-  integrado (CameraX + ZXing) para abrir campañas al instante.
-- **Deep links**: las campañas se abren desde enlaces web o `zabaldu://` (ver más abajo).
-- **Diseño adaptativo**: navegación inferior en móvil y raíl lateral en pantallas anchas
-  (tablets/plegables), tipografías propias (Outfit + Plus Jakarta Sans) y tema Material 3.
-- **Categorías de causa**: Comunidad, Salud, Educación, Ecología, Emergencia y Cultura.
-- **Estados de campaña**: `Activa` → `Meta alcanzada` → `Finalizada`, con visibilidad
-  `Pública` / `Pausada`.
-
-## Arquitectura
-
-Aplicación nativa Android con **Kotlin + Jetpack Compose** siguiendo un patrón **MVVM** con
-capas bien separadas:
-
-```
-UI (Compose + Navigation)  →  ViewModel (StateFlow/Flow)  →  Repository  →  Firebase
-```
-
-- **`data/model`** — modelos de dominio (`Campaign`, `Donation`, `Contribution`,
-  `UserProfile`) mapeados a documentos de Firestore, con importes en **céntimos** y
-  formateo en euros (`es-ES`).
-- **`data/repository`** — `ZabalduRepository` expone streams reactivos (`Flow`) sobre
-  Firestore y operaciones de escritura con manejo de errores tipificado
-  (`FirestoreErrorHandler`).
-- **`ui/viewmodel`** — `ZabalduViewModel` combina flujos reactivos (búsqueda + filtro +
-  campañas) y expone un único `State` inmutable por pantalla (`UiState.Loading/Success/Error`).
-- **`ui/screens`** — pantallas funcionales: Explore, Create, CampaignDetail, MyImpact,
-  QrScanner, Auth y la variante Guest.
-
-## Estructura del proyecto
-
-```
-Zabalduu/
-├── app/
-│   ├── build.gradle.kts              # Configuración del módulo (SDK 24–36, Compose, Firebase)
-│   └── src/
-│       ├── main/java/com/example/
-│       │   ├── MainActivity.kt       # Entry point + manejo de deep links
-│       │   ├── data/
-│       │   │   ├── model/            # ZabalduModels.kt (campañas, donaciones, usuarios)
-│       │   │   ├── repository/       # ZabalduRepository.kt (Firestore + Auth)
-│       │   │   └── firestore/        # Manejo de errores de Firestore
-│       │   ├── ui/
-│       │   │   ├── ZabalduApp.kt     # Navegación principal (Explore/Create/Impact)
-│       │   │   ├── auth/             # AuthScreen + GoogleSignInHelper
-│       │   │   ├── screens/          # Explore, Create, Detail, MyImpact, QrScanner, Guest
-│       │   │   ├── components/       # Componentes reutilizables + QR dialog
-│       │   │   ├── viewmodel/        # ZabalduViewModel
-│       │   │   └── theme/            # Color, Theme, Type (Material 3)
-│       │   └── util/QrCodeUtils.kt   # Generación/lectura de QR y deep links
-│       ├── test/                     # Tests unitarios (JUnit, Robolectric)
-│       └── androidTest/              # Tests instrumentados (Espresso, Compose UI)
-├── gradle/libs.versions.toml         # Catálogo de versiones
-├── firebase.json                     # Config Firebase (Firestore + emulador)
-├── firebase-blueprint.json
-├── firestore.rules                   # Reglas de seguridad de Firestore
-├── firestore.test.js                 # Tests de las reglas (emulador)
-├── .env.example                      # Variables de entorno (p. ej. GEMINI_API_KEY)
-└── build.gradle.kts / settings.gradle.kts
-```
-
-## Modelo de datos
-
-Base de datos **Cloud Firestore** con cuatro entidades principales:
-
-| Colección | Descripción |
-|---|---|
-| `users/{userId}` | Perfil público del usuario (nombre, foto, biografía). |
-| `users/{userId}/contributions/{id}` | Aportaciones del propio usuario (histórico privado). |
-| `campaigns/{id}` | Campañas: título, historia, categoría, meta (`goalCents`), recaudado (`raisedCents`), apoyos, estado y visibilidad. |
-| `campaigns/{id}/donations/{id}` | Donaciones recibidas por una campaña (visibles en campañas públicas). |
-
-Las donaciones y las campañas se mantienen sincronizadas **atómicamente**: cada donación
-incrementa `raisedCents` y `supportersCount` de la campaña en la misma escritura, y cuando se
-alcanza la meta el estado pasa automáticamente a `FUNDED`.
-
-## Seguridad
-
-Las reglas de [`firestore.rules`](firestore.rules) aplican un modelo de **denegación por
-defecto** con validación estricta de todos los campos:
-
-- Autenticación obligatoria para cualquier operación; cada usuario solo accede a sus
-  propios datos privados.
-- Los documentos de donación/aportación son **inmutables** (sin edición ni borrado).
-- Las donaciones solo se aceptan en campañas `PUBLIC` y no `CLOSED`, con importes entre
-  1 € y 100 000 € y **comisión de plataforma forzada a 0 céntimos**.
-- Las campañas solo pueden ser editadas por su organizador, y solo pueden borrarse si aún
-  no han recaudado nada.
-- Todas las escrituras verifican tipos, longitudes y claves exactas de cada documento
-  (`hasOnly`/`hasAll`), evitando inyección de campos.
-
-## Deep links y códigos QR
-
-Cada campaña tiene un identificador que se puede compartir como:
-
-- **Enlace web**: `https://zabaldu-crowdfunding-solidario-sin-comisiones.ai.studio/campaign/{id}`
-- **Esquema nativo**: `zabaldu://campaign/{id}`
-- **Código QR**: generado desde la propia app (ZXing) y escaneable con la cámara integrada
-  (CameraX + ZXing), que extrae el ID y abre la campaña directamente.
-
-La app registra ambos esquemas en el `AndroidManifest`, por lo que los enlaces abren la
-campaña correspondiente aunque la app esté cerrada.
-
-## Puesta en marcha
-
-### Requisitos
-
-- **Android Studio** (Hedgehog o superior recomendado) con **JDK 11+**
-- Dispositivo o emulador con **Android 7.0 (API 24)** o superior
-- Un proyecto de **Firebase** con **Authentication** (Proveedor Google) y **Cloud Firestore**
-  habilitados
-
-### 1. Clonar el repositorio
-
-```bash
-git clone https://github.com/inigo9937-hash/Zabalduu.git
-cd Zabalduu
-```
-
-### 2. Configurar Firebase
-
-1. Crea un proyecto en la [consola de Firebase](https://console.firebase.google.com/) y
-   añade una app Android con el `applicationId` `com.aistudio.zabaldu.krmvqt`.
-2. Habilita **Authentication → Google** y **Cloud Firestore**.
-3. Descarga el archivo `google-services.json` y colócalo en la raíz del módulo `app/`.
-4. Despliega las reglas de seguridad:
-
-```bash
-firebase deploy --only firestore:rules
-```
-
-### 3. Variables de entorno
-
-Copia `.env.example` a `.env` y configura las claves necesarias (el plugin *Secrets* de
-Gradle las inyecta en tiempo de compilación):
-
-```bash
-cp .env.example .env
-```
-
-### 4. Compilar y ejecutar
-
-Desde Android Studio, o por línea de comandos:
-
-```bash
-./gradlew assembleDebug      # compilar
-./gradlew installDebug       # instalar en el dispositivo/emulador
-```
-
-> **Nota sobre firmas:** la configuración de *signing* del `build.gradle.kts` está pensada
-> para entornos de AI Studio (keystore de subida vía variables de entorno
-> `KEYSTORE_PATH`, `STORE_PASSWORD`, `KEY_PASSWORD`). Para desarrollo local basta con la
-> variante `debug`, ya configurada.
-
-## Tests
-
-- **Tests de reglas de Firestore** — `firestore.test.js` usa
-  `@firebase/rules-unit-testing` contra el **emulador de Firestore** (puerto `8085`):
-
-  ```bash
-  # Terminal 1: emulador de Firestore
-  firebase emulators:start --only firestore
-
-  # Terminal 2: tests
-  node --test firestore.test.js
-  ```
-
-- **Tests unitarios** — JUnit + Robolectric + `kotlinx-coroutines-test`:
-
-  ```bash
-  ./gradlew testDebugUnitTest
-  ```
-
-- **Tests instrumentados** — Espresso y Compose UI Testing (requieren dispositivo/emulador):
-
-  ```bash
-  ./gradlew connectedDebugAndroidTest
-  ```
 
 ## Stack tecnológico
 
-| Capa | Tecnología |
-|---|---|
-| UI | Jetpack Compose, Material 3, Navigation Compose |
-| Arquitectura | MVVM, Kotlin Coroutines, Flow/StateFlow |
-| Backend | Firebase Authentication, Cloud Firestore |
-| Identidad | Credential Manager, Sign in with Google (`googleid`) |
-| Cámara / QR | CameraX (camera2, core, lifecycle, view), ZXing |
-| Imágenes | Coil |
-| Build | Gradle (Kotlin DSL), Version Catalog, Secrets Plugin, Google Services Plugin |
-| Tests | JUnit, Robolectric, Espresso, Compose UI Test, Firebase Rules Unit Testing |
+- **Lenguaje y UI**: Kotlin, Jetpack Compose, Material Design 3, Navigation Compose, tipografías locales (`Outfit` y `Plus Jakarta Sans`), Coil.
+- **Arquitectura**: MVVM (`ZabalduViewModel` + `StateFlow` / `Flow` + `ZabalduRepository`).
+- **Backend en la nube**: Firebase Authentication (Google Sign-In vía `androidx.credentials`) y Cloud Firestore (base de datos nombrada configurada en `R.string.firestore_database_id`).
+- **Cámara y QR**: CameraX (`camera-core`, `camera-camera2`, `camera-lifecycle`, `camera-view`) y ZXing Core (`3.5.3`).
+- **Compatibilidad Android**: `minSdk = 24`, `targetSdk = 36`, `compileSdk = 36`.
 
 ---
 
-*Plataforma de crowdfunding solidario 100 % sin comisiones para impulsar causas sociales y
-proyectos comunitarios.*
+## Estructura del proyecto
+
+```text
+.
+├── app/
+│   ├── google-services.json
+│   ├── build.gradle.kts
+│   └── src/main/
+│       ├── AndroidManifest.xml
+│       ├── res/
+│       │   ├── drawable/          # Icono adaptativo e ilustraciones editoriales
+│       │   ├── font/              # outfit.ttf y plus_jakarta_sans.ttf
+│       │   ├── values/            # strings.xml y firebase_applet_config.xml
+│       │   └── xml/               # file_paths.xml para FileProvider
+│       └── java/com/example/
+│           ├── MainActivity.kt
+│           ├── data/
+│           │   ├── firestore/FirestoreErrorHandler.kt
+│           │   ├── model/ZabalduModels.kt
+│           │   └── repository/ZabalduRepository.kt
+│           ├── ui/
+│           │   ├── ZabalduApp.kt
+│           │   ├── auth/
+│           │   │   ├── AuthScreen.kt
+│           │   │   └── GoogleSignInHelper.kt
+│           │   ├── components/
+│           │   │   ├── CampaignQrDialog.kt
+│           │   │   └── ZabalduComponents.kt
+│           │   ├── screens/
+│           │   │   ├── CampaignDetailScreen.kt
+│           │   │   ├── CreateCampaignScreen.kt
+│           │   │   ├── ExploreScreen.kt
+│           │   │   ├── GuestZabalduApp.kt
+│           │   │   ├── MyImpactScreen.kt
+│           │   │   └── QrScannerScreen.kt
+│           │   ├── theme/
+│           │   │   ├── Color.kt
+│           │   │   ├── Theme.kt
+│           │   │   └── Type.kt
+│           │   └── viewmodel/ZabalduViewModel.kt
+│           └── util/QrCodeUtils.kt
+├── firebase-blueprint.json
+├── firebase.json
+├── firestore.rules
+├── firestore.test.js
+└── gradle/libs.versions.toml
+Modelo de datos y seguridad en Firestore
+El esquema está definido en firebase-blueprint.json y protegido en firestore.rules:
+Colección	Propósito	Regla clave de seguridad
+/users/{userId}	Perfil privado del usuario	Lectura y escritura restringidas al propietario (request.auth.uid == userId).
+/users/{userId}/contributions/{contributionId}	Recibos personales de aportaciones	Inmutable; exige creación atómica junto a la actualización de la campaña (getAfter).
+/campaigns/{campaignId}	Campañas solidarias	Lectura alineada con visibility == 'PUBLIC' u ownerId; bloqueo de estado terminal CLOSED.
+/campaigns/{campaignId}/donations/{donationId}	Muro público de solidaridad	Inmutable; valida platformFeeCents == 0 y sincronía atómica con raisedCents y supportersCount.
+Requisitos y configuración
+Android Studio (o JDK 11+ con Android SDK 36).
+Firebase:
+app/google-services.json configurado con el applicationId (com.aistudio.zabaldu.krmvqt) y las huellas SHA-1/SHA-256 de firma.
+app/src/main/res/values/firebase_applet_config.xml con el identificador firestore_database_id.
+Permisos:
+INTERNET (conexión con Firebase).
+CAMERA (solicitado en tiempo de ejecución únicamente al abrir el escáner QR; opcional gracias al selector de imágenes con Photo Picker).
+Compilación y pruebas
+Compilar la app Android
+Bash
+./gradlew :app:assembleDebug
+Ejecutar pruebas de reglas de seguridad de Firestore
+Requiere tener instalado Firebase CLI y Node.js con @firebase/rules-unit-testing:
+Bash
+# Iniciar el emulador de Firestore en el puerto 8085
+firebase emulators:start --only firestore --project demo-no-project
+
+# En otra terminal, ejecutar la suite de reglas
+FIRESTORE_EMULATOR_HOST="127.0.0.1:8085" node --test firestore.test.js
